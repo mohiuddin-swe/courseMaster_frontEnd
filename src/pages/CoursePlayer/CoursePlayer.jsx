@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useParams } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 import { fetchCourseById } from "../../store/slices/coursesSlice";
 import { completeLessonAsync, fetchMyEnrollments } from "../../store/slices/enrollmentSlice";
@@ -51,31 +51,47 @@ export default function CoursePlayer() {
     const [selectedModule, setSelectedModule] = useState(0);
     const [selectedLesson, setSelectedLesson] = useState(0);
     const [loading, setLoading] = useState(true);
+    const [completing, setCompleting] = useState(false);
+    const [completeError, setCompleteError] = useState(null);
 
     const { currentCourse } = useSelector((state) => state.courses);
 
     useEffect(() => {
-        dispatch(fetchCourseById(id)).then(() => setLoading(false));
+        let cancelled = false;
+        setLoading(true);
+        setSelectedModule(0);
+        setSelectedLesson(0);
 
-        const fetchEnrollment = async () => {
+        const load = async () => {
             try {
+                // load enrollment first so the course request is made with full access
                 const res = await getMyEnrollments();
-                const userEnroll = res.data.find((e) => e.course?._id === id);
-                setEnrollment(userEnroll);
+                if (!cancelled) setEnrollment(res.data.find((e) => e.course?._id === id) || null);
             } catch (err) {
                 console.error("Failed to load enrollment:", err);
             }
+            await dispatch(fetchCourseById(id));
+            if (!cancelled) setLoading(false);
         };
-        fetchEnrollment();
+        load();
+        return () => {
+            cancelled = true;
+        };
     }, [id, dispatch]);
+
+    const isLessonCompleted = (lessonId) =>
+        !!lessonId &&
+        (enrollment?.progress?.completedLessons || []).map(String).includes(String(lessonId));
 
     const handleMarkComplete = async () => {
         if (!enrollment) return;
 
         const currentLesson =
             currentCourse?.syllabus[selectedModule]?.lessons[selectedLesson];
-        if (!currentLesson) return;
+        if (!currentLesson || isLessonCompleted(currentLesson._id)) return;
 
+        setCompleting(true);
+        setCompleteError(null);
         try {
             const result = await dispatch(
                 completeLessonAsync({
@@ -96,6 +112,9 @@ export default function CoursePlayer() {
             dispatch(fetchMyEnrollments());
         } catch (err) {
             console.error("Failed to mark lesson complete:", err);
+            setCompleteError(typeof err === "string" ? err : "Failed to mark lesson as complete");
+        } finally {
+            setCompleting(false);
         }
     };
 
@@ -107,8 +126,21 @@ export default function CoursePlayer() {
         );
     }
 
-    if (!currentCourse) {
+    if (!currentCourse || currentCourse._id !== id) {
         return <div className="alert alert-error">Course not found</div>;
+    }
+
+    // Only enrolled students may use the player
+    if (!enrollment) {
+        return (
+            <div className="max-w-xl mx-auto mt-10 card bg-base-100 border border-base-300 shadow">
+                <div className="card-body items-center text-center">
+                    <h2 className="card-title">You are not enrolled in this course</h2>
+                    <p className="text-base-content/70">Enroll first to watch lessons, take quizzes and submit assignments.</p>
+                    <Link to={`/courses/${id}`} className="btn btn-primary mt-2">View Course</Link>
+                </div>
+            </div>
+        );
     }
 
     const module = currentCourse.syllabus?.[selectedModule];
@@ -139,9 +171,9 @@ export default function CoursePlayer() {
                         <div className="card bg-base-100 shadow">
                             <div className="card-body p-3 sm:p-6">
                                 <h3 className="card-title text-base sm:text-lg md:text-xl break-words">{lesson.title}</h3>
-                                <div className="bg-base-300 rounded overflow-hidden mt-2 sm:mt-4">
+                                <div className="bg-base-300 rounded overflow-hidden mt-2 sm:mt-4 aspect-video w-full">
                                     <iframe
-                                        style={{ height: '700px', width: '300px' }}
+                                        className="w-full h-full"
                                         src={convertToEmbedUrl(lesson.videoUrl)}
                                         title={lesson.title}
                                         allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
@@ -152,11 +184,16 @@ export default function CoursePlayer() {
 
                                 <button
                                     onClick={handleMarkComplete}
-                                    disabled={!!enrollment?.progress?.completedLessons?.includes(lesson)}
-                                    className={`btn btn-sm sm:btn-md ${enrollment?.progress?.completedLessons?.includes(lesson) ? "btn-disabled" : "btn-success"} mt-3 sm:mt-4 w-full sm:w-auto`}
+                                    disabled={completing || isLessonCompleted(lesson._id)}
+                                    className={`btn btn-sm sm:btn-md ${isLessonCompleted(lesson._id) ? "btn-disabled" : "btn-success"} mt-3 sm:mt-4 w-full sm:w-auto`}
                                 >
-                                    {enrollment?.progress?.completedLessons?.includes(lesson) ? "Completed ✓" : "✓ Mark as Complete"}
+                                    {completing ? (
+                                        <><span className="loading loading-spinner loading-xs"></span> Saving...</>
+                                    ) : isLessonCompleted(lesson._id) ? "Completed ✓" : "✓ Mark as Complete"}
                                 </button>
+                                {completeError && (
+                                    <div className="alert alert-error mt-3 text-sm"><span>{completeError}</span></div>
+                                )}
                             </div>
                         </div>
                     )}
@@ -189,6 +226,7 @@ export default function CoursePlayer() {
 
                     {lesson?.assignmentPrompt && (
                         <AssignmentSubmission
+                            key={`assignment-${lesson._id}`}
                             courseId={id}
                             lessonId={lesson._id}
                             prompt={lesson.assignmentPrompt}
@@ -199,6 +237,7 @@ export default function CoursePlayer() {
 
                     {lesson?.quiz && lesson.quiz.length > 0 && (
                         <QuizInterface
+                            key={`quiz-${lesson._id}`}
                             quiz={lesson.quiz}
                             courseId={id}
                             lessonId={lesson._id}
@@ -214,7 +253,7 @@ export default function CoursePlayer() {
 
                         <div className="space-y-2 sm:space-y-3 max-h-[40vh] sm:max-h-[50vh] lg:max-h-[70vh] overflow-y-auto">
                             {currentCourse.syllabus?.map((mod, modIdx) => (
-                                <div key={modIdx} className="space-y-2">
+                                <div key={mod._id || modIdx} className="space-y-2">
                                     <button
                                         onClick={() => {
                                             setSelectedModule(modIdx);
@@ -234,7 +273,7 @@ export default function CoursePlayer() {
                                                 const hasAssignment = !!les.assignmentPrompt;
                                                 const hasQuiz = les.quiz && les.quiz.length > 0;
                                                 const hasLiveClass = !!les.liveClassLink;
-                                                const isCompleted = enrollment?.progress?.completedLessons?.includes(les._id);
+                                                const isCompleted = isLessonCompleted(les._id);
                                                 
                                                 // Check if live class is upcoming
                                                 const isUpcoming = hasLiveClass && les.liveClassDate && new Date(les.liveClassDate) > new Date();
@@ -242,7 +281,7 @@ export default function CoursePlayer() {
 
                                                 return (
                                                     <button
-                                                        key={lesIdx}
+                                                        key={les._id || lesIdx}
                                                         onClick={() => setSelectedLesson(lesIdx)}
                                                         className={`w-full text-left text-sm p-2 rounded transition flex items-center justify-between gap-2 ${selectedLesson === lesIdx
                                                             ? "bg-secondary text-secondary-content"
