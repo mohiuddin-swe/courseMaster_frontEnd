@@ -1,40 +1,25 @@
 import { Link, NavLink, useNavigate } from "react-router-dom";
-import { useEffect, useState } from "react";
+import { useDispatch, useSelector } from "react-redux";
 import Logo from "./Logo";
 import ThemeToggle from "./ThemeToggle";
-import { getToken, clearToken } from "../../utils/auth";
-import { getMe } from "../../services/auth.api";
+import { logout } from "../../store/slices/authSlice";
 
 export default function Navbar() {
     const navigate = useNavigate();
-    const token = getToken();
-    const [me, setMe] = useState(null);
+    const dispatch = useDispatch();
+    // single source of truth for the logged-in user (loaded once in MainLayout)
+    const { user: me, token } = useSelector((state) => state.auth);
 
-    const navLinkClass = ({ isActive, to }) =>
-        (isActive || window.location.pathname.startsWith("/"))
+    const navLinkClass = ({ isActive }) =>
+        isActive
             ? "text-primary font-semibold"
             : "text-base-content/80 hover:text-primary";
 
     const handleLogout = () => {
-        clearToken();
-        setMe(null);
-        navigate("/");
+        dispatch(logout());
+        navigate("/", { replace: true });
         window.location.reload();
     };
-
-    useEffect(() => {
-        const loadMe = async () => {
-            if (!token) return setMe(null);
-            try {
-                const res = await getMe();
-                setMe(res.data);
-            } catch {
-                clearToken();
-                setMe(null);
-            }
-        };
-        loadMe();
-    }, [token]);
 
     const initials = me?.name
         ? me.name.split(" ").map(w => w[0]).slice(0, 2).join("").toUpperCase()
@@ -52,11 +37,11 @@ export default function Navbar() {
                 {/* CENTER: Desktop menu */}
                 <div className="navbar-center hidden md:flex">
                     <ul className="menu menu-horizontal gap-1">
-                        <li><NavLink className={navLinkClass} to="/">Home</NavLink></li>
+                        <li><NavLink end className={navLinkClass} to="/">Home</NavLink></li>
                         <li><NavLink className={navLinkClass} to="/courses">Courses</NavLink></li>
 
-                        {/* ✅ Dashboard when logged in OR when dev_bypass is active */}
-                        {(token && me) ? (
+                        {/* Dashboard only when logged in */}
+                        {token && me && (
                             <li>
                                 <NavLink
                                     className={navLinkClass}
@@ -65,12 +50,7 @@ export default function Navbar() {
                                     Dashboard
                                 </NavLink>
                             </li>
-                        ) : (localStorage.getItem("dev_bypass") === "true") ? (
-                            <>
-                                <li><NavLink className={navLinkClass} to="/student">Student Portal</NavLink></li>
-                                <li><NavLink className={navLinkClass} to="/admin">Admin Portal</NavLink></li>
-                            </>
-                        ) : null}
+                        )}
                     </ul>
                 </div>
 
@@ -114,7 +94,6 @@ export default function Navbar() {
                                         Dashboard
                                     </Link>
                                 </li>
-                                <li><Link to="/profile">Profile</Link></li>
                                 <li>
                                     <button onClick={handleLogout} className="text-red-500">
                                         Logout
@@ -139,10 +118,10 @@ export default function Navbar() {
                             className="
                 menu menu-sm dropdown-content mt-3 p-3 shadow
                 bg-base-100 rounded-box w-56 border border-base-300
-                items-center text-center max-h-32 overflow-hidden
+                items-center text-center z-[60]
               "
                         >
-                            <li><NavLink className={navLinkClass} to="/">Home</NavLink></li>
+                            <li><NavLink end className={navLinkClass} to="/">Home</NavLink></li>
                             <li><NavLink className={navLinkClass} to="/courses">Courses</NavLink></li>
 
                             {/* ✅ Dashboard only when logged in */}
@@ -180,14 +159,6 @@ export default function Navbar() {
 
                                     <div className="my-2 w-full border-t border-base-300" />
 
-                                    {/* ✅ Dashboard only when logged in */}
-                                    <li className="w-full">
-                                        <Link to={me?.role === "admin" ? "/admin" : "/student"} className="w-full">
-                                            Dashboard
-                                        </Link>
-                                    </li>
-
-                                    <li className="w-full"><Link to="/profile">Profile</Link></li>
                                     <li className="w-full">
                                         <button onClick={handleLogout} className="btn btn-ghost btn-sm w-full text-red-500">
                                             Logout
