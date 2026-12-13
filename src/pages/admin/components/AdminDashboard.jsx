@@ -3,11 +3,6 @@ import { Outlet } from "react-router-dom";
 import { getMe } from "../../../services/auth.api";
 import AdminRoute from "../../../routes/AdminRoute";
 import AdminSidebar from "./AdminSidebar";
-// import AdminSidebar from "./components/AdminSidebar";
-// import { useEffect, useState } from "react";
-// import { getToken } from "../../utils/auth";
-// import { getMe } from "../../services/auth.api";
-// import AdminRoute from "../../routes/AdminRoute";
 
 export default function AdminDashboard() {
     const [me, setMe] = useState(null);
@@ -19,6 +14,7 @@ export default function AdminDashboard() {
                 setMe(res.data);
             } catch (err) {
                 console.error("Failed to load user:", err);
+                setMe(false);
             }
         };
         loadMe();
@@ -29,13 +25,8 @@ export default function AdminDashboard() {
             {/* full width override */}
             <div className="w-full max-w-none flex flex-col lg:flex-row min-h-[80vh]">
 
-                {/* sidebar - hidden on mobile, shown via drawer */}
-                <div className="hidden lg:block shrink-0">
-                    <AdminSidebar />
-                </div>
-
-                {/* Mobile drawer toggle button */}
-                <div className="lg:hidden">
+                {/* sidebar (desktop) + menu button/drawer (mobile) */}
+                <div className="shrink-0">
                     <AdminSidebar />
                 </div>
 

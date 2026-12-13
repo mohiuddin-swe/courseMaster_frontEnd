@@ -16,10 +16,10 @@ export default function AdminSidebar() {
     const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
     const location = useLocation();
 
-    const Item = ({ to, label, Icon, end = true, onClick, showLabel = true }) => {
+    const Item = ({ to, label, Icon, end = true, exclude, onClick, showLabel = true }) => {
         const linkClass = ({ isActive: navIsActive }) => {
-            // Custom active check for routes with children
-            let isActive = navIsActive;
+            // Custom active check for routes with children (e.g. /admin/courses/edit/:id)
+            const isActive = navIsActive && !(exclude && location.pathname.startsWith(exclude));
 
             const baseClasses = "flex items-center gap-3 px-3 py-2 rounded-lg transition-all duration-200";
             if (isActive) {
@@ -43,6 +43,7 @@ export default function AdminSidebar() {
 
     const menuItems = [
         { to: "/admin", label: "Overview", Icon: LayoutDashboard, end: true },
+        { to: "/admin/courses", label: "Manage Courses", Icon: BookOpen, end: false, exclude: "/admin/courses/create" },
         { to: "/admin/courses/create", label: "Add Course", Icon: PlusCircle, end: true },
         { to: "/admin/video-classes", label: "Video Classes", Icon: Video, end: true },
         { to: "/admin/enrollments", label: "Enrollments", Icon: Users, end: true },
@@ -54,7 +55,7 @@ export default function AdminSidebar() {
     return (
         <>
             {/* Mobile menu button */}
-            <div className="lg:hidden fixed top-16 left-0 right-0 z-40 bg-base-200 border-b-2 border-base-300 p-2 shadow-md">
+            <div className="lg:hidden sticky top-16 z-40 bg-base-200 border-b-2 border-base-300 p-2 shadow-md">
                 <button
                     onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
                     className="btn btn-sm btn-ghost text-base-content"
@@ -90,6 +91,7 @@ export default function AdminSidebar() {
                                 label={item.label}
                                 Icon={item.Icon}
                                 end={item.end}
+                                exclude={item.exclude}
                                 onClick={() => setMobileMenuOpen(false)}
                                 showLabel={true}
                             />
@@ -107,6 +109,7 @@ export default function AdminSidebar() {
                         label={item.label}
                         Icon={item.Icon}
                         end={item.end}
+                        exclude={item.exclude}
                     />
                 ))}
             </aside>
