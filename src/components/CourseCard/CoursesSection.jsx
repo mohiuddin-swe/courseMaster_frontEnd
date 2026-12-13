@@ -21,45 +21,60 @@ export default function CoursesSection() {
     const [category, setCategory] = useState("");
     const [tags, setTags] = useState("");
 
-    const fetchCourses = async () => {
-        try {
-            setLoading(true);
-            setError(null);
-
-            const params = {
-                page,
-                limit,
-                search: search || undefined,
-                sort: sort || undefined,
-                category: category || undefined,
-                tags: tags || undefined,
-            };
-
-            const res = await getCourses(params);
-            setCourses(res.data.courses || []);
-            setTotalPages(res.data.totalPages || 1);
-        } catch (err) {
-            setError("Failed to load courses");
-        } finally {
-            setLoading(false);
-        }
-    };
+    // debounce free-text filters so we don't call the API on every keystroke
+    const [debouncedCategory, setDebouncedCategory] = useState("");
+    const [debouncedTags, setDebouncedTags] = useState("");
+    const [searchQuery, setSearchQuery] = useState("");
 
     useEffect(() => {
+        const t = setTimeout(() => {
+            setDebouncedCategory(category.trim());
+            setDebouncedTags(tags.trim());
+        }, 400);
+        return () => clearTimeout(t);
+    }, [category, tags]);
+
+    // any filter change starts again from page 1
+    useEffect(() => {
+        setPage(1);
+    }, [sort, debouncedCategory, debouncedTags, searchQuery]);
+
+    useEffect(() => {
+        let cancelled = false;
+        const fetchCourses = async () => {
+            try {
+                setLoading(true);
+                setError(null);
+
+                const params = {
+                    page,
+                    limit,
+                    search: searchQuery || undefined,
+                    sort: sort || undefined,
+                    category: debouncedCategory || undefined,
+                    tags: debouncedTags || undefined,
+                };
+
+                const res = await getCourses(params);
+                if (cancelled) return;
+                setCourses(res.data.courses || []);
+                setTotalPages(res.data.totalPages || 1);
+            } catch (err) {
+                if (!cancelled) setError(err.response?.data?.message || "Failed to load courses");
+            } finally {
+                if (!cancelled) setLoading(false);
+            }
+        };
         fetchCourses();
-        // eslint-disable-next-line
-    }, [page, sort, category, tags]);
+        return () => {
+            cancelled = true;
+        };
+    }, [page, limit, sort, debouncedCategory, debouncedTags, searchQuery]);
 
     const onSearchSubmit = (e) => {
         e.preventDefault();
-        setPage(1);
-        fetchCourses();
+        setSearchQuery(search.trim());
     };
-
-    // reset page when filters change
-    useEffect(() => {
-        setPage(1);
-    }, [sort, category, tags]);
 
     return (
         <div className="space-y-6">
