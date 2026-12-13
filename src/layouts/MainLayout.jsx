@@ -8,19 +8,22 @@ import { fetchMyEnrollments } from "../store/slices/enrollmentSlice";
 
 export default function MainLayout() {
     const dispatch = useDispatch();
-    const { token, isAuthenticated } = useSelector((state) => state.auth);
+    const { token, user, loading } = useSelector((state) => state.auth);
 
+    // Load the current user once per session (token survives reloads, user does not)
     useEffect(() => {
-        if (token && !isAuthenticated) {
+        if (token && !user && !loading) {
             dispatch(getMeAsync());
         }
-    }, [token, isAuthenticated, dispatch]);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [token, user, dispatch]);
 
+    // Enrollments are only meaningful for students
     useEffect(() => {
-        if (isAuthenticated) {
+        if (user?.role === "student") {
             dispatch(fetchMyEnrollments());
         }
-    }, [isAuthenticated, dispatch]);
+    }, [user?.role, dispatch]);
 
     return (
         <div className="min-h-screen flex flex-col">
