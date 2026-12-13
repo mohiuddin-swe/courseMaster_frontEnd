@@ -10,7 +10,7 @@ api.interceptors.request.use(
   (config) => {
     const token = getToken();
     if (token) {
-      config.headers.Authorization = token;
+      config.headers.Authorization = `Bearer ${token}`;
     }
     return config;
   },
@@ -21,10 +21,14 @@ api.interceptors.request.use(
 api.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error.response?.status === 401) {
+    const status = error.response?.status;
+    const isAuthCall = error.config?.url?.startsWith("/auth/login") || error.config?.url?.startsWith("/auth/register");
+    if (status === 401 && !isAuthCall) {
       // Token expired or invalid
       clearToken();
-      window.location.href = "/login";
+      if (window.location.pathname !== "/login") window.location.href = "/login";
+    } else if (status === 403 && /banned/i.test(error.response?.data?.message || "")) {
+      clearToken();
     }
     return Promise.reject(error);
   }
