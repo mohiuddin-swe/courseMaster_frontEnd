@@ -26,6 +26,10 @@ export const fetchMyEnrollments = createAsyncThunk(
                 err.response?.data?.message || "Failed to load enrollments"
             );
         }
+    },
+    {
+        // skip if a request is already in flight (prevents duplicate parallel calls)
+        condition: (_, { getState }) => !getState().enrollment.loading,
     }
 );
 
@@ -81,8 +85,7 @@ const enrollmentSlice = createSlice({
             })
             .addCase(fetchMyEnrollments.fulfilled, (state, action) => {
                 state.loading = false;
-                // Code-6 bug: action.payload is the array, but trying to access .data makes it undefined
-                state.enrollments = action.payload.data;
+                state.enrollments = Array.isArray(action.payload) ? action.payload : [];
             })
             .addCase(fetchMyEnrollments.rejected, (state, action) => {
                 state.loading = false;
