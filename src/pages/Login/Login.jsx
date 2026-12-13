@@ -1,11 +1,11 @@
 import { useState } from "react";
 import { loginUser } from "../../services/auth.api";
 import { saveToken } from "../../utils/auth";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { Mail, Lock, Eye, EyeOff, LogIn, Sparkles, ShieldCheck, UserCheck } from "lucide-react";
 
 export default function Login() {
-    const navigate = useNavigate();
+    const location = useLocation();
 
     const [form, setForm] = useState({ email: "", password: "" });
     const [showPassword, setShowPassword] = useState(false);
@@ -25,13 +25,17 @@ export default function Login() {
             setLoading(true);
             setError(null);
 
-            const res = await loginUser(form);
+            const res = await loginUser({ email: form.email.trim(), password: form.password });
             saveToken(res.data.token);
 
-            navigate("/");
-            window.location.reload();
+            // go back to the protected page the user came from, otherwise to their dashboard
+            const fallback = res.data.user?.role === "admin" ? "/admin" : "/student";
+            const target = location.state?.from || fallback;
+            // full reload so every part of the app picks up the new session
+            window.location.replace(target);
         } catch (err) {
-            setError(err.response?.data?.message || "Login failed. Please check your credentials.");
+            const data = err.response?.data;
+            setError(data?.errors?.[0]?.message || data?.message || "Login failed. Please check your credentials.");
         } finally {
             setLoading(false);
         }
@@ -81,44 +85,13 @@ export default function Login() {
                                 <UserCheck className="w-3 h-3" /> Student Fill
                             </button>
                         </div>
-
-                        {/* Dev Route Inspector Bypass */}
-                        <div className="pt-2 border-t border-base-300/80">
-                            <p className="text-[11px] font-semibold text-base-content/70 mb-1.5 flex items-center justify-between">
-                                <span>🔓 Direct Login & Inspect Routes (Dev Bypass):</span>
-                            </p>
-                            <div className="grid grid-cols-2 gap-2">
-                                <button
-                                    type="button"
-                                    onClick={() => {
-                                        const token = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6IjZhYzFmMzdlNjYwMDZmMWRjYmI1YjUyNiIsInJvbGUiOiJzdHVkZW50IiwiaWF0IjoxNzkxMDk4NTg4fQ.4s3Ygh9GtTper2SB8byNILxPSxZ8y3pO-WyFupmQ0Ws";
-                                        localStorage.setItem("token", token);
-                                        localStorage.setItem("user_token", token);
-                                        localStorage.setItem("dev_bypass", "true");
-                                        navigate("/student");
-                                        window.location.reload();
-                                    }}
-                                    className="btn btn-xs btn-primary font-bold text-xs"
-                                >
-                                    🎓 Student Portal
-                                </button>
-                                <button
-                                    type="button"
-                                    onClick={() => {
-                                        const token = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6IjZhYzFmMzdlNjYwMDZmMWRjYmI1YjUyNSIsInJvbGUiOiJhZG1pbiIsImlhdCI6MTc5MTA5ODU4OH0.vL3Hj-fEGVbouM-cZ9RtMIpaCU5ugRwsNqaKyYdxdNY";
-                                        localStorage.setItem("token", token);
-                                        localStorage.setItem("user_token", token);
-                                        localStorage.setItem("dev_bypass", "true");
-                                        navigate("/admin");
-                                        window.location.reload();
-                                    }}
-                                    className="btn btn-xs btn-secondary font-bold text-xs"
-                                >
-                                    👑 Admin Portal
-                                </button>
-                            </div>
-                        </div>
                     </div>
+
+                    {location.state?.registered && !error && (
+                        <div className="alert alert-success shadow-md text-sm p-3 mb-4 rounded-xl">
+                            <span>Account created successfully. Please sign in.</span>
+                        </div>
+                    )}
 
                     {error && (
                         <div className="alert alert-error shadow-md text-sm p-3 mb-4 rounded-xl flex items-center gap-2">
