@@ -8,7 +8,9 @@ import { getCourseById } from "../../services/courses.api";
 
 export default function StudentDashboard() {
     const dispatch = useDispatch();
-    const { enrollments, loading, error } = useSelector((state) => state.enrollment);
+    const { enrollments: allEnrollments, loading, error } = useSelector((state) => state.enrollment);
+    // ignore enrollments whose course was deleted
+    const enrollments = (allEnrollments || []).filter((e) => e.course);
     const { currentCourse } = useSelector((state) => state.courses);
 
     const [expandedCourse, setExpandedCourse] = useState(null);
@@ -18,6 +20,7 @@ export default function StudentDashboard() {
     // Cache for lesson title lookups to avoid repeated loops
     const lessonTitleCache = useRef({});
 
+    // refresh enrollments when the dashboard opens (picks up new enrollments / progress)
     useEffect(() => {
         dispatch(fetchMyEnrollments());
     }, [dispatch]);
@@ -158,7 +161,7 @@ export default function StudentDashboard() {
         <div className="container mx-auto px-4 py-4 space-y-4 lg:space-y-6">
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                 <h1 className="text-2xl sm:text-3xl font-bold">My Courses</h1>
-                <Link to="/" className="btn btn-outline btn-sm sm:btn-md w-full sm:w-auto">
+                <Link to="/courses" className="btn btn-outline btn-sm sm:btn-md w-full sm:w-auto">
                     Browse More Courses
                 </Link>
             </div>
@@ -176,7 +179,7 @@ export default function StudentDashboard() {
                         <p className="text-base-content/70">
                             Start your learning journey by enrolling in a course
                         </p>
-                        <Link to="/" className="btn btn-primary w-fit mx-auto mt-4">
+                        <Link to="/courses" className="btn btn-primary w-fit mx-auto mt-4">
                             Browse Courses
                         </Link>
                     </div>
@@ -258,7 +261,7 @@ export default function StudentDashboard() {
                                             </div>
                                             <div className="text-right">
                                                 <p className="text-2xl sm:text-3xl font-bold text-primary">
-                                                    {Math.round((enrollment.progress?.completedLessons?.length / (stats?.courseData?.syllabus?.reduce((acc, m) => acc + (m.lessons?.length || 0), 0))) * 100)}%
+                                                    {enrollment.progress?.percent || 0}%
                                                 </p>
                                             </div>
                                         </div>
