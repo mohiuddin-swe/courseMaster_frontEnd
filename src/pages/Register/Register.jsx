@@ -13,16 +13,28 @@ export default function Register() {
     const handleChange = (e) =>
         setForm({ ...form, [e.target.name]: e.target.value });
 
+    const validate = () => {
+        if (form.name.trim().length < 2) return "Name must be at least 2 characters";
+        if (!/^\S+@\S+\.\S+$/.test(form.email.trim())) return "Please enter a valid email address";
+        if (form.password.length < 6) return "Password must be at least 6 characters";
+        return null;
+    };
+
     const handleSubmit = async (e) => {
         e.preventDefault();
+        const validationError = validate();
+        if (validationError) {
+            setError(validationError);
+            return;
+        }
         try {
             setLoading(true);
             setError(null);
 
             // Only send adminKey if it's provided
             const payload = {
-                name: form.name,
-                email: form.email,
+                name: form.name.trim(),
+                email: form.email.trim(),
                 password: form.password,
             };
             if (form.adminKey.trim()) {
@@ -31,9 +43,10 @@ export default function Register() {
 
             await registerUser(payload);
 
-            navigate("/login");
+            navigate("/login", { state: { registered: true } });
         } catch (err) {
-            setError(err.response?.data?.message || "Register failed");
+            const data = err.response?.data;
+            setError(data?.errors?.[0]?.message || data?.message || "Registration failed");
         } finally {
             setLoading(false);
         }
@@ -67,6 +80,7 @@ export default function Register() {
                                 onChange={handleChange}
                                 placeholder="Enter your full name"
                                 className="input input-bordered w-full focus:input-primary"
+                                minLength={2}
                                 required
                             />
                         </div>
@@ -93,8 +107,9 @@ export default function Register() {
                                 type="password"
                                 value={form.password}
                                 onChange={handleChange}
-                                placeholder="Create a password"
+                                placeholder="Create a password (min. 6 characters)"
                                 className="input input-bordered w-full focus:input-primary"
+                                minLength={6}
                                 required
                             />
                         </div>
