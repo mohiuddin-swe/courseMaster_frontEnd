@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
-import { createCourseAsync } from "../../../store/slices/adminSlice";
+import { createCourseAsync, clearError, clearSuccess } from "../../../store/slices/adminSlice";
+import { toDateTimeLocalValue, fromDateTimeLocalValue } from "../../../utils/date";
 import { useNavigate } from "react-router-dom";
 
 export default function CreateCourse() {
@@ -18,6 +19,12 @@ export default function CreateCourse() {
         batches: [],
         syllabus: [],
     });
+
+    // clear stale success/error left over from previous admin actions
+    useEffect(() => {
+        dispatch(clearSuccess());
+        dispatch(clearError());
+    }, [dispatch]);
 
     const handleChange = (e) => {
         const { name, value } = e.target;
@@ -65,11 +72,10 @@ export default function CreateCourse() {
             syllabus: form.syllabus,
         };
 
-        dispatch(createCourseAsync(payload)).then((result) => {
-            if (!result.payload?.message && !error) {
-                setTimeout(() => navigate("/admin/courses"), 1500);
-            }
-        });
+        const result = await dispatch(createCourseAsync(payload));
+        if (createCourseAsync.fulfilled.match(result)) {
+            setTimeout(() => navigate("/admin/courses"), 1500);
+        }
     };
 
     if (success) {
@@ -408,7 +414,7 @@ export default function CreateCourse() {
                                                                 />
                                                                 <input
                                                                     type="datetime-local"
-                                                                    value={lesson?.liveClassDate ? new Date(lesson.liveClassDate).toISOString().slice(0, 16) : ""}
+                                                                    value={toDateTimeLocalValue(lesson?.liveClassDate)}
                                                                     onChange={(e) => {
                                                                         const newSyllabus = form.syllabus.map((mod, mIdx) => {
                                                                             if (mIdx === modIdx) {
@@ -416,7 +422,7 @@ export default function CreateCourse() {
                                                                                     if (lIdx === lesIdx) {
                                                                                         return {
                                                                                             ...les,
-                                                                                            liveClassDate: e.target.value ? new Date(e.target.value).toISOString() : ""
+                                                                                            liveClassDate: fromDateTimeLocalValue(e.target.value)
                                                                                         };
                                                                                     }
                                                                                     return les;

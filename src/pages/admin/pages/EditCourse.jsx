@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { fetchCourseById } from "../../../store/slices/coursesSlice";
+import { toDateTimeLocalValue, fromDateTimeLocalValue } from "../../../utils/date";
 import { useNavigate, useParams } from "react-router-dom";
 import { updateCourseAsync } from "../../../store/slices/adminSlice";
 
@@ -30,7 +31,8 @@ export default function EditCourse() {
     }, [dispatch, id, currentCourse]);
 
     useEffect(() => {
-        if (currentCourse) {
+        // only fill the form with the course being edited (not a stale one from another page)
+        if (currentCourse && currentCourse._id === id) {
             setForm({
                 title: currentCourse.title || "",
                 description: currentCourse.description || "",
@@ -42,7 +44,7 @@ export default function EditCourse() {
                 syllabus: currentCourse.syllabus || [],
             });
         }
-    }, [currentCourse]);
+    }, [currentCourse, id]);
 
     const handleChange = (e) => {
         const { name, value } = e.target;
@@ -434,7 +436,7 @@ export default function EditCourse() {
                                                                 />
                                                                 <input
                                                                     type="datetime-local"
-                                                                    value={lesson?.liveClassDate ? new Date(lesson.liveClassDate).toISOString().slice(0, 16) : ""}
+                                                                    value={toDateTimeLocalValue(lesson?.liveClassDate)}
                                                                     onChange={(e) => {
                                                                         const newSyllabus = form.syllabus.map((mod, mIdx) => {
                                                                             if (mIdx === modIdx) {
@@ -442,7 +444,7 @@ export default function EditCourse() {
                                                                                     if (lIdx === lesIdx) {
                                                                                         return {
                                                                                             ...les,
-                                                                                            liveClassDate: e.target.value ? new Date(e.target.value).toISOString() : ""
+                                                                                            liveClassDate: fromDateTimeLocalValue(e.target.value)
                                                                                         };
                                                                                     }
                                                                                     return les;
